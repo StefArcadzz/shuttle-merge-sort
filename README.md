@@ -2,8 +2,8 @@
 
 **Shuttle Stop Crowd Ranking: a visual Merge Sort simulator** (CISC 121 project)
 
-- GitHub: `<PASTE GITHUB REPO LINK>`
-- Render: `<PASTE RENDER APP LINK>`
+- GitHub: https://github.com/StefArcadzz/shuttle-merge-sort
+- Render: https://shuttle-merge-sort-jyfg.onrender.com
 
 ## Chosen Problem
 
@@ -21,7 +21,15 @@ Why it fits:
 
 ## Demo
 
-`<ADD SCREENSHOT / GIF OF A RUN HERE, e.g. screenshots/demo.gif>`
+![Start screen](screenshots/start.png)
+
+*Mid-sort: two stops being compared (yellow).*
+
+![Mid-sort step](screenshots/mid-sort.png)
+
+*Finished: final ranking and recommendation.*
+
+![Final ranking](screenshots/final-sample.png)
 
 What the user sees (bars are as long as the crowd count):
 
@@ -84,7 +92,7 @@ Files: `app.py` (app and algorithm), `requirements.txt`, `data/sample_stops.csv`
 
 ## Render Link
 
-Deployed at: `<PASTE RENDER APP LINK>`
+Deployed at: https://shuttle-merge-sort-jyfg.onrender.com
 
 Render settings (also in `render.yaml`): *Web Service*, build command `pip install -r requirements.txt`, start command `python app.py`. The app reads Render's `PORT` variable and listens on `0.0.0.0`.
 
@@ -112,12 +120,20 @@ Automated tests are in `tests/test_app.py` (`python -m pytest -v`). Result: **23
 | Several bad lines at once | All errors reported together | Matches |
 | Stop name containing `<script>` | Escaped in the HTML | Matches |
 
-Screenshots of manual runs (typical run, tie case, invalid input): `<ADD SCREENSHOTS HERE>`
+Screenshots of manual runs:
+
+*Tie case: Union Station and Law Building both have 120 and keep their entered order (stable).*
+
+![Tie case](screenshots/tie-case.png)
+
+*Invalid input: clear line-by-line error messages.*
+
+![Invalid input](screenshots/error-input.png)
 
 ## Author & AI Acknowledgment
 
 Author: Stefano Arcadi, Queen's University, CISC 121.
 
-AI use (Level 4): Claude (Anthropic) helped generate the initial code, tests and README draft. I reviewed, ran and understand the code. `<EDIT THIS to describe what you changed or wrote yourself>`
+AI use (Level 4): I came up with the idea (ranking campus shuttle stops by crowd size). Claude (Anthropic) helped generate the initial code, tests and README draft, which I reviewed. I tested the app myself with my own inputs (typical data, ties, invalid input), took the screenshots, and had it deployed on GitHub and Render.
 
 Sources: Gradio documentation (gradio.app); course project guidelines; VisuAlgo for the idea of colour-coded sorting steps.
