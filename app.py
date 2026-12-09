@@ -13,6 +13,7 @@ Layout of this file
 """
 
 import csv
+import itertools
 import os
 import random
 
@@ -121,7 +122,11 @@ def is_sorted_desc(stops):
 #       on a tie we always take from the LEFT half.
 #
 # Each "frame" is one moment in the animation:
-#   {"items": [...], "roles": [...], "message": "..."}
+#   {"items": [...], "roles": [...], "message": "...",
+#    "kind": "start|split|compare|place|merged|done",
+#    "depth": recursion level (0 = whole list),
+#    "comparisons": comparisons made so far,
+#    "sound": [crowd values the sound effect is based on]}
 # roles[i] is one of: idle, range, left, right, compare, placed, done
 
 def merge_sort_with_frames(stops):
@@ -131,16 +136,19 @@ def merge_sort_with_frames(stops):
     """
     a = list(stops)                       # working copy
     frames = []
+    comparisons = [0]                     # a list so the nested functions can update it
 
-    def snapshot(items, roles, message):
-        frames.append({"items": list(items), "roles": list(roles), "message": message})
+    def snapshot(items, roles, message, kind, depth=0, sound=None):
+        frames.append({"items": list(items), "roles": list(roles), "message": message,
+                       "kind": kind, "depth": depth, "comparisons": comparisons[0],
+                       "sound": list(sound or [])})
 
     def label(s):
         return f"{s['name']} ({s['crowd']})"
 
-    snapshot(a, ["idle"] * len(a), f"Start: {len(a)} stop(s) in the order they were entered.")
+    snapshot(a, ["idle"] * len(a), f"Start: {len(a)} stop(s) in the order they were entered.", "start")
 
-    def sort_range(lo, hi):
+    def sort_range(lo, hi, depth):
         """Sort a[lo:hi] (hi exclusive). Divide, conquer, then merge."""
         if hi - lo <= 1:                  # base case: 0 or 1 item is already sorted
             return
@@ -151,14 +159,15 @@ def merge_sort_with_frames(stops):
             roles[i] = "left"
         for i in range(mid, hi):
             roles[i] = "right"
-        snapshot(a, roles, f"SPLIT positions {lo + 1}-{hi} into a left half "
-                           f"({mid - lo} item(s)) and a right half ({hi - mid} item(s)).")
+        snapshot(a, roles, f"SPLIT (level {depth}) positions {lo + 1}-{hi} into a left half "
+                           f"({mid - lo} item(s)) and a right half ({hi - mid} item(s)).",
+                 "split", depth)
 
-        sort_range(lo, mid)               # conquer left half
-        sort_range(mid, hi)               # conquer right half
-        merge(lo, mid, hi)                # combine the two sorted halves
+        sort_range(lo, mid, depth + 1)    # conquer left half
+        sort_range(mid, hi, depth + 1)    # conquer right half
+        merge(lo, mid, hi, depth)         # combine the two sorted halves
 
-    def merge(lo, mid, hi):
+    def merge(lo, mid, hi, depth):
         """Merge the sorted halves a[lo:mid] and a[mid:hi] into one sorted run."""
         left = a[lo:mid]
         right = a[mid:hi]
@@ -185,20 +194,24 @@ def merge_sort_with_frames(stops):
             # Show the two front-runners being compared
             left_pos = lo + len(out)
             right_pos = left_pos + (len(left) - i)
+            comparisons[0] += 1
             items, roles = view([(left_pos, "compare"), (right_pos, "compare")])
-            snapshot(items, roles, f"COMPARE {label(left[i])} (left) with {label(right[j])} (right).")
+            snapshot(items, roles, f"COMPARE {label(left[i])} (left) with {label(right[j])} (right).",
+                     "compare", depth, [left[i]["crowd"], right[j]["crowd"]])
 
             # '>=' means ties take the LEFT item first -> stable sort
             if left[i]["crowd"] >= right[j]["crowd"]:
                 out.append(left[i])
                 chosen, i = left[i], i + 1
-                why = "left is busier or equal"
+                why = "tie, so the left one goes first (stable)" if chosen["crowd"] == right[j]["crowd"] \
+                    else "left is busier"
             else:
                 out.append(right[j])
                 chosen, j = right[j], j + 1
                 why = "right is busier"
             items, roles = view([])
-            snapshot(items, roles, f"PLACE {label(chosen)} next ({why}).")
+            snapshot(items, roles, f"PLACE {label(chosen)} next ({why}).",
+                     "place", depth, [chosen["crowd"]])
 
         # One half is empty: copy whatever remains of the other half
         while i < len(left):
@@ -214,11 +227,14 @@ def merge_sort_with_frames(stops):
         roles = ["idle"] * len(a)
         for k in range(lo, hi):
             roles[k] = "placed"
-        snapshot(a, roles, f"MERGED positions {lo + 1}-{hi}: this run is now sorted (highest crowd first).")
+        snapshot(a, roles, f"MERGED (level {depth}) positions {lo + 1}-{hi}: "
+                           "this run is now sorted (highest crowd first).", "merged", depth)
 
-    sort_range(0, len(a))
+    sort_range(0, len(a), 0)
 
-    snapshot(a, ["done"] * len(a), "DONE: all stops are ranked from busiest to quietest.")
+    snapshot(a, ["done"] * len(a),
+             f"DONE: all stops are ranked from busiest to quietest using {comparisons[0]} comparison(s).",
+             "done")
     return a, frames
 
 
@@ -273,21 +289,62 @@ def render_frame(frame, step, total):
             f'transition:width .3s">{stop["crowd"]}</div></div></div>'
         )
 
+    kind = frame.get("kind", "")
+    sound = ",".join(str(c) for c in frame.get("sound", []))
+    progress = round(100 * (step + 1) / max(total, 1))
+    level = f" &middot; recursion level {frame['depth']}" if kind in ("split", "merged") else ""
+
+    # Invisible marker read by the sound-effects script (see SOUND_JS).
+    # data-step makes every step unique, so the same sound is not replayed by accident.
+    marker = (f'<div class="sfx-marker" style="display:none" data-kind="{kind}" '
+              f'data-sound="{sound}" data-max="{biggest}" data-step="{step}-{total}"></div>')
+
     return (
-        f'<div style="font-family:sans-serif">'
-        f'<div style="font-weight:600;margin-bottom:4px">Step {step + 1} of {total}</div>'
+        f'<div style="font-family:sans-serif">{marker}'
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">'
+        f'<div style="font-weight:600">Step {step + 1} of {total}{level}</div>'
+        f'<div style="font-size:13px;color:#475569">Comparisons so far: '
+        f'<b>{frame.get("comparisons", 0)}</b></div></div>'
+        '<div style="height:6px;background:#e2e8f0;border-radius:3px;margin-bottom:8px">'
+        f'<div style="height:6px;width:{progress}%;background:#3b82f6;border-radius:3px;'
+        'transition:width .3s"></div></div>'
         f'<div style="background:#eff6ff;border-left:4px solid #3b82f6;padding:8px 10px;'
         f'margin-bottom:6px;border-radius:4px">{escape(frame["message"])}</div>'
         f"{LEGEND}{''.join(rows)}</div>"
     )
 
 
-def render_ranking(ranked, top_n):
+_error_count = itertools.count(1)   # makes each error box unique so its sound always plays
+
+
+def render_error(errors):
+    """Red box listing every input problem (also triggers the 'error' sound)."""
+    items = "".join(f"<li>{escape(e)}</li>" for e in errors)
+    return (
+        '<div style="font-family:sans-serif">'
+        '<div class="sfx-marker" style="display:none" data-kind="error" data-sound="" '
+        f'data-max="1" data-step="error-{next(_error_count)}"></div>'
+        '<div style="background:#fef2f2;border-left:4px solid #ef4444;padding:10px 12px;border-radius:4px">'
+        f'<b>Please fix the input:</b><ul style="margin:6px 0 0 18px">{items}</ul></div></div>'
+    )
+
+
+def render_ranking(ranked, top_n, comparisons=None):
     """Final ranked table + plain-language recommendation."""
     if not ranked:
         return ""
     top_n = max(1, min(int(top_n), len(ranked)))
-    lines = ["### Final ranking (busiest first)", "", "| Rank | Stop | Crowd |", "|---|---|---|"]
+    lines = ["### Final ranking (busiest first)", ""]
+    if comparisons is not None:
+        n = len(ranked)
+        # n * log2(n), worked out with a loop so no extra library is needed
+        log2, size = 0, 1
+        while size < n:
+            size *= 2
+            log2 += 1
+        lines += [f"Merge Sort used **{comparisons} comparison(s)** for {n} stop(s). "
+                  f"Its worst case grows like n log2 n, which here is about {n} x {log2} = {n * log2}.", ""]
+    lines += ["| Rank | Stop | Crowd |", "|---|---|---|"]
     for rank, stop in enumerate(ranked, start=1):
         marker = " **(top)**" if rank <= top_n else ""
         lines.append(f"| {rank} | {stop['name']}{marker} | {stop['crowd']} |")
@@ -320,7 +377,85 @@ and shows every step of **Merge Sort** while it works.
 **How to use it**
 1. Type stops below, one per line as `stop_name, crowd_count` (or click **Load sample** / **Random data**).
 2. Click **Sort & visualise**.
-3. Press **Play**, or use **Next / Back** and the slider to move through the steps.
+3. Press **Play** (and **Pause**), or use **Next / Back** and the slider to move through the steps.
+   Change the speed with the slider. Turn on your sound: each step has its own sound effect.
+"""
+
+
+# Sound effects, made in the browser with the Web Audio API (no sound files needed).
+# The script watches the page for a new ".sfx-marker" (added by render_frame /
+# render_error) and plays a short sound for that kind of step:
+#   split   - soft downward swoosh        compare - two blips, pitch = the two crowds
+#   place   - pluck, pitch = crowd placed merged  - two-note rising chime
+#   done    - little fanfare              error   - low buzz
+# Busier stops sound higher, so you can "hear" the ranking take shape.
+SOUND_JS = """
+<script>
+(function () {
+  let ctx = null;
+  let lastStep = null;
+
+  function audio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  // Browsers only allow sound after the user clicks or types once.
+  ["pointerdown", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, audio, { once: true, capture: true });
+  });
+
+  function soundOn() {
+    const box = document.querySelector("#sfx-toggle input");
+    return !box || box.checked;
+  }
+
+  function tone(freq, start, dur, type, vol, endFreq) {
+    const c = audio(); if (!c) return;
+    const t = c.currentTime + start;
+    const osc = c.createOscillator(), gain = c.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(c.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+
+  // crowd 0 -> 220 Hz, biggest crowd -> 880 Hz (two octaves)
+  function pitch(crowd, max) { return 220 * Math.pow(2, 2 * crowd / Math.max(max, 1)); }
+
+  function play(kind, values, max) {
+    if (kind === "start")   tone(440, 0, 0.12, "sine", 0.08);
+    if (kind === "split")   tone(520, 0, 0.14, "triangle", 0.07, 260);
+    if (kind === "compare") { tone(pitch(values[0], max), 0, 0.07, "sine", 0.12);
+                              tone(pitch(values[1], max), 0.09, 0.07, "sine", 0.12); }
+    if (kind === "place")   tone(pitch(values[0], max), 0, 0.12, "triangle", 0.16);
+    if (kind === "merged")  { tone(660, 0, 0.12, "sine", 0.1); tone(990, 0.1, 0.16, "sine", 0.1); }
+    if (kind === "done")    [523, 659, 784, 1047].forEach(function (f, i) {
+                              tone(f, i * 0.11, i === 3 ? 0.4 : 0.14, "triangle", 0.14); });
+    if (kind === "error")   { tone(150, 0, 0.18, "sawtooth", 0.08); tone(110, 0.2, 0.25, "sawtooth", 0.08); }
+  }
+
+  function check() {
+    const m = document.querySelector(".sfx-marker");
+    if (!m || m.dataset.step === lastStep) return;
+    lastStep = m.dataset.step;
+    if (!soundOn()) return;
+    const values = (m.dataset.sound || "").split(",").filter(Boolean).map(Number);
+    play(m.dataset.kind, values, Number(m.dataset.max || 1));
+  }
+
+  function start() { new MutationObserver(check).observe(document.body, { childList: true, subtree: true }); }
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+</script>
 """
 
 
@@ -330,9 +465,9 @@ def build_ui():
     def prepare(text, top_n):
         stops, errors = parse_stops(text)
         if errors:
-            msg = "**Please fix the input:**\n\n" + "\n".join(f"- {e}" for e in errors)
+            msg = f"Found {len(errors)} problem(s) in the input. See the red box."
             return ([], gr.Slider(minimum=0, maximum=1, value=0, interactive=False),
-                    "", "", msg, gr.Timer(active=False))
+                    render_error(errors), "", msg, gr.Timer(active=False))
 
         already = is_sorted_desc(stops)
         ranked, frames = merge_sort_with_frames(stops)
@@ -352,7 +487,8 @@ def build_ui():
             return "", ""
         step = max(0, min(int(step), len(frames) - 1))
         html = render_frame(frames[step], step, len(frames))
-        final = render_ranking(frames[-1]["items"], top_n) if step == len(frames) - 1 else ""
+        last = frames[-1]
+        final = render_ranking(last["items"], top_n, last.get("comparisons")) if step == len(frames) - 1 else ""
         return html, final
 
     def move(frames, step, delta):
@@ -369,12 +505,16 @@ def build_ui():
             return len(frames) - 1, gr.Timer(active=False)
         return nxt, gr.Timer(active=True)
 
-    def play(frames, step):
+    def play(frames, step, speed):
+        interval = 1.0 / max(float(speed), 0.1)   # steps per second -> seconds per step
         if not frames:
             return step, gr.Timer(active=False)
         if int(step) >= len(frames) - 1:
-            return 0, gr.Timer(active=True)       # restart from the beginning
-        return step, gr.Timer(active=True)
+            return 0, gr.Timer(value=interval, active=True)   # restart from the beginning
+        return step, gr.Timer(value=interval, active=True)
+
+    def change_speed(speed):
+        return gr.Timer(value=1.0 / max(float(speed), 0.1))
 
     def fill_sample():
         return stops_to_text(load_sample_stops())
@@ -383,7 +523,7 @@ def build_ui():
         seed = None if seed in (None, "") else int(seed)
         return stops_to_text(random_stops(count, seed))
 
-    with gr.Blocks(title="Shuttle Stop Ranking - Merge Sort") as demo:
+    with gr.Blocks(title="Shuttle Stop Ranking - Merge Sort", head=SOUND_JS) as demo:
         gr.Markdown(INSTRUCTIONS)
         frames_state = gr.State([])
 
@@ -409,10 +549,15 @@ def build_ui():
                 with gr.Row():
                     back_btn = gr.Button("Back")
                     play_btn = gr.Button("Play", variant="secondary")
+                    pause_btn = gr.Button("Pause")
                     next_btn = gr.Button("Next")
+                with gr.Row():
+                    speed = gr.Slider(0.5, 5, value=1.5, step=0.5, label="Play speed (steps per second)")
+                    sound = gr.Checkbox(value=True, label="Sound effects", elem_id="sfx-toggle",
+                                        info="Busier stops play higher notes.")
                 final = gr.Markdown()
 
-        timer = gr.Timer(0.8, active=False)
+        timer = gr.Timer(1 / 1.5, active=False)
 
         sample_btn.click(fill_sample, None, text)
         random_btn.click(fill_random, [count, seed], text)
@@ -421,7 +566,9 @@ def build_ui():
         top_n.change(show_step, [frames_state, step_slider, top_n], [view, final])
         back_btn.click(lambda f, s: move(f, s, -1), [frames_state, step_slider], step_slider)
         next_btn.click(lambda f, s: move(f, s, 1), [frames_state, step_slider], step_slider)
-        play_btn.click(play, [frames_state, step_slider], [step_slider, timer])
+        play_btn.click(play, [frames_state, step_slider, speed], [step_slider, timer])
+        pause_btn.click(lambda: gr.Timer(active=False), None, timer)
+        speed.change(change_speed, speed, timer)
         timer.tick(tick, [frames_state, step_slider], [step_slider, timer])
 
     return demo
