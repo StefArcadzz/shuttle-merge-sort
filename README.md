@@ -42,7 +42,22 @@ What the user sees (bars are as long as the crowd count):
 | Grey | Not involved at this step |
 | Dark green | Finished: final ranking |
 
-A message above the bars states each step in words (SPLIT, COMPARE, PLACE, MERGED, DONE). When the last step is reached, a ranking table, a recommendation and the top N stops appear.
+A message above the bars states each step in words (SPLIT, COMPARE, PLACE, MERGED, DONE), with the recursion level for splits and merges. A progress bar and a live **comparisons counter** sit above it. When the last step is reached, a ranking table, the total number of comparisons (next to the n log2 n estimate), a recommendation and the top N stops appear.
+
+Controls: **Play / Pause / Back / Next**, a step slider, and a **Play speed** slider (0.5 to 5 steps per second).
+
+**Sound effects** (can be switched off): every step has its own sound, made in the browser with the Web Audio API (no sound files):
+
+| Step | Sound |
+|---|---|
+| Split | Soft downward swoosh |
+| Compare | Two short blips, one for each stop; busier stops sound higher |
+| Place | A pluck at the pitch of the stop that was placed |
+| Merged | Two-note rising chime |
+| Done | Short fanfare |
+| Invalid input | Low buzz |
+
+Because pitch follows the crowd size, you can hear the ranking settle from high to low notes as the merges finish.
 
 ## Problem Breakdown & Computational Thinking
 
@@ -88,7 +103,7 @@ pip install pytest
 python -m pytest -v
 ```
 
-Files: `app.py` (app and algorithm), `requirements.txt`, `data/sample_stops.csv`, `tests/test_app.py`, `render.yaml` (Render setup).
+Files: `app.py` (app, algorithm and sound effects), `requirements.txt`, `data/sample_stops.csv`, `tests/test_app.py`, `render.yaml` (Render setup).
 
 ## Render Link
 
@@ -98,7 +113,7 @@ Render settings (also in `render.yaml`): *Web Service*, build command `pip insta
 
 ## Testing
 
-Automated tests are in `tests/test_app.py` (`python -m pytest -v`). Result: **23 passed**. `sorted()` is used only inside the tests as the reference answer.
+Automated tests are in `tests/test_app.py` (`python -m pytest -v`). Result: **30 passed**. `sorted()` is used only inside the tests as the reference answer.
 
 | What I tried | Expected | Actual |
 |---|---|---|
@@ -119,6 +134,10 @@ Automated tests are in `tests/test_app.py` (`python -m pytest -v`). Result: **23
 | Duplicate stop names, more than 30 stops | Clear error | Matches |
 | Several bad lines at once | All errors reported together | Matches |
 | Stop name containing `<script>` | Escaped in the HTML | Matches |
+| Comparison counter | Never goes down; total equals the number of COMPARE steps | Matches |
+| Recursion levels for `[1, 2, 3, 4]` | Splits at levels 0, 1, 1 | Matches |
+| Sound markers | Each step has the right kind; compare carries 2 crowd values, place carries 1 | Matches |
+| Sound script in a browser | One sound per new step, no repeat for the same step, silent when switched off | Matches |
 
 Screenshots of manual runs:
 
@@ -134,6 +153,6 @@ Screenshots of manual runs:
 
 Author: Stefano Arcadi, Queen's University, CISC 121.
 
-AI use (Level 4): I came up with the idea (ranking campus shuttle stops by crowd size). Claude (Anthropic) helped generate the initial code, tests and README draft, which I reviewed. I tested the app myself with my own inputs (typical data, ties, invalid input), took the screenshots, and had it deployed on GitHub and Render.
+AI use (Level 4): I came up with the idea (ranking campus shuttle stops by crowd size). Claude (Anthropic) helped generate the initial code, tests and README draft, and later added the sound effects, Play speed and Pause controls and the comparisons counter at my request. I reviewed all of it. I tested the app myself with my own inputs (typical data, ties, invalid input), took the screenshots, and had it deployed on GitHub and Render.
 
 Sources: Gradio documentation (gradio.app); course project guidelines.
