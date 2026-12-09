@@ -491,27 +491,29 @@ def build_ui():
         final = render_ranking(last["items"], top_n, last.get("comparisons")) if step == len(frames) - 1 else ""
         return html, final
 
-    def move(frames, step, delta):
+    # Each button returns the new step AND its drawing in one reply, so every
+    # step needs only one trip to the server (keeps Play smooth on a slow host).
+    def move(frames, step, delta, top_n):
         if not frames:
-            return 0
-        return max(0, min(int(step) + delta, len(frames) - 1))
+            return 0, "", ""
+        new = max(0, min(int(step) + delta, len(frames) - 1))
+        return (new, *show_step(frames, new, top_n))
 
-    def tick(frames, step):
+    def tick(frames, step, top_n):
         """Called by the timer while playing: advance one step, stop at the end."""
         if not frames:
-            return 0, gr.Timer(active=False)
-        nxt = int(step) + 1
-        if nxt >= len(frames) - 1:
-            return len(frames) - 1, gr.Timer(active=False)
-        return nxt, gr.Timer(active=True)
+            return 0, "", "", gr.Timer(active=False)
+        nxt = min(int(step) + 1, len(frames) - 1)
+        keep_going = nxt < len(frames) - 1
+        return (nxt, *show_step(frames, nxt, top_n), gr.Timer(active=keep_going))
 
-    def play(frames, step, speed):
+    def play(frames, step, speed, top_n):
         interval = 1.0 / max(float(speed), 0.1)   # steps per second -> seconds per step
         if not frames:
-            return step, gr.Timer(active=False)
+            return step, "", "", gr.Timer(active=False)
         if int(step) >= len(frames) - 1:
-            return 0, gr.Timer(value=interval, active=True)   # restart from the beginning
-        return step, gr.Timer(value=interval, active=True)
+            step = 0                                # restart from the beginning
+        return (step, *show_step(frames, step, top_n), gr.Timer(value=interval, active=True))
 
     def change_speed(speed):
         return gr.Timer(value=1.0 / max(float(speed), 0.1))
@@ -562,14 +564,17 @@ def build_ui():
         sample_btn.click(fill_sample, None, text)
         random_btn.click(fill_random, [count, seed], text)
         go_btn.click(prepare, [text, top_n], [frames_state, step_slider, view, final, status, timer])
-        step_slider.change(show_step, [frames_state, step_slider, top_n], [view, final])
+        # .release = only when the user lets go of the slider (not when code moves it)
+        step_slider.release(show_step, [frames_state, step_slider, top_n], [view, final])
         top_n.change(show_step, [frames_state, step_slider, top_n], [view, final])
-        back_btn.click(lambda f, s: move(f, s, -1), [frames_state, step_slider], step_slider)
-        next_btn.click(lambda f, s: move(f, s, 1), [frames_state, step_slider], step_slider)
-        play_btn.click(play, [frames_state, step_slider, speed], [step_slider, timer])
+        back_btn.click(lambda f, s, n: move(f, s, -1, n), [frames_state, step_slider, top_n],
+                       [step_slider, view, final])
+        next_btn.click(lambda f, s, n: move(f, s, 1, n), [frames_state, step_slider, top_n],
+                       [step_slider, view, final])
+        play_btn.click(play, [frames_state, step_slider, speed, top_n], [step_slider, view, final, timer])
         pause_btn.click(lambda: gr.Timer(active=False), None, timer)
         speed.change(change_speed, speed, timer)
-        timer.tick(tick, [frames_state, step_slider], [step_slider, timer])
+        timer.tick(tick, [frames_state, step_slider, top_n], [step_slider, view, final, timer])
 
     return demo
 
