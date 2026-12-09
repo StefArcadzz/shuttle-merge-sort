@@ -59,6 +59,19 @@ Controls: **Play / Pause / Back / Next**, a step slider, and a **Play speed** sl
 
 Because pitch follows the crowd size, you can hear the ranking settle from high to low notes as the merges finish.
 
+Buttons and settings have their own small sounds too (a dice roll for **Random data**, rising/falling notes for **Play/Pause**, a sparkle when you change theme), and the final step ends with confetti.
+
+**Chill music** (optional): a calm background loop (soft Fmaj7-Em7-Dm7-Cmaj7 chords with random bell notes), also generated live in the browser, with its own volume slider.
+
+**Look and accessibility** (settings bar at the top, remembered in your browser):
+
+| Setting | What it does |
+|---|---|
+| Colour theme | Ocean, Sunset, Forest, Lavender, or **Colour-blind safe** (Okabe-Ito palette) |
+| Dark mode | Dark background with adjusted colours |
+| High contrast | Black/white text, outlined bars and bolder labels |
+| Sound | Effects on/off and volume, music on/off and volume |
+
 ## Problem Breakdown & Computational Thinking
 
 **Data structure:** a Python `list` of `dict`s, `{"name": str, "crowd": int}`. Input is a text box (one `stop_name, crowd_count` per line), a sample CSV (`data/sample_stops.csv`), or randomly generated data. Output is a list of animation frames plus the final ranking.
@@ -103,7 +116,7 @@ pip install pytest
 python -m pytest -v
 ```
 
-Files: `app.py` (app, algorithm and sound effects), `requirements.txt`, `data/sample_stops.csv`, `tests/test_app.py`, `render.yaml` (Render setup).
+Files: `app.py` (app, algorithm, look and sound), `requirements.txt`, `data/sample_stops.csv`, `tests/test_app.py`, `render.yaml` (Render setup).
 
 ## Render Link
 
@@ -138,6 +151,7 @@ Automated tests are in `tests/test_app.py` (`python -m pytest -v`). Result: **30
 | Recursion levels for `[1, 2, 3, 4]` | Splits at levels 0, 1, 1 | Matches |
 | Sound markers | Each step has the right kind; compare carries 2 crowd values, place carries 1 | Matches |
 | Sound script in a browser | One sound per new step, no repeat for the same step, silent when switched off | Matches |
+| Themes, dark mode, high contrast in a browser | Colours change, choices are remembered, music plays, muting stops effects | Matches |
 
 Screenshots of manual runs:
 
@@ -153,6 +167,6 @@ Screenshots of manual runs:
 
 Author: Stefano Arcadi, Queen's University, CISC 121.
 
-AI use (Level 4): I came up with the idea (ranking campus shuttle stops by crowd size). Claude (Anthropic) helped generate the initial code, tests and README draft, and later added the sound effects, Play speed and Pause controls and the comparisons counter at my request. I reviewed all of it. I tested the app myself with my own inputs (typical data, ties, invalid input), took the screenshots, and had it deployed on GitHub and Render.
+AI use (Level 4): I came up with the idea (ranking campus shuttle stops by crowd size). Claude (Anthropic) helped generate the initial code, tests and README draft, and later added the sound effects, background music, colour themes, dark mode, high contrast, Play speed and Pause controls and the comparisons counter at my request. I reviewed all of it. I tested the app myself with my own inputs (typical data, ties, invalid input), took the screenshots, and had it deployed on GitHub and Render.
 
 Sources: Gradio documentation (gradio.app); course project guidelines.
