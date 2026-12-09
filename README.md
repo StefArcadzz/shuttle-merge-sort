@@ -21,15 +21,15 @@ Why it fits:
 
 ## Demo
 
-![Start screen](screenshots/start.png?v=2)
+![Start screen](screenshots/start.png)
 
 *Mid-sort: two stops being compared (yellow).*
 
-![Mid-sort step](screenshots/mid-sort.png?v=2)
+![Mid-sort step](screenshots/mid-sort.png)
 
 *Finished: final ranking and recommendation.*
 
-![Final ranking](screenshots/final-sample.png?v=2)
+![Final ranking](screenshots/final-sample.png)
 
 What the user sees (bars are as long as the crowd count):
 
@@ -157,11 +157,11 @@ Screenshots of manual runs:
 
 *Tie case: North Gate and Union Station both have 120 and keep their entered order (stable).*
 
-![Tie case](screenshots/tie-case.png?v=2)
+![Tie case](screenshots/tie-case.png)
 
 *Invalid input: clear line-by-line error messages.*
 
-![Invalid input](screenshots/error-input.png?v=2)
+![Invalid input](screenshots/error-input.png)
 
 ## Author & AI Acknowledgment
 
