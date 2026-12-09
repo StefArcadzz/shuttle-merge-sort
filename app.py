@@ -564,8 +564,10 @@ def build_ui():
         sample_btn.click(fill_sample, None, text)
         random_btn.click(fill_random, [count, seed], text)
         go_btn.click(prepare, [text, top_n], [frames_state, step_slider, view, final, status, timer])
-        # .release = only when the user lets go of the slider (not when code moves it)
-        step_slider.release(show_step, [frames_state, step_slider, top_n], [view, final])
+        # .input = only when the user drags the slider or types a step number (not when code moves it);
+        # "always_last" skips the in-between values while dragging
+        step_slider.input(show_step, [frames_state, step_slider, top_n], [view, final],
+                          trigger_mode="always_last")
         top_n.change(show_step, [frames_state, step_slider, top_n], [view, final])
         back_btn.click(lambda f, s, n: move(f, s, -1, n), [frames_state, step_slider, top_n],
                        [step_slider, view, final])
