@@ -489,7 +489,7 @@ html[data-contrast="high"] body.dark {
 }
 
 /* ---------- hook the theme into Gradio's own colours ---------- */
-body, body.dark {
+:root body, :root body.dark {
   --body-background-fill: transparent;
   --background-fill-primary: transparent;
   --block-background-fill: var(--msv-card);
@@ -506,10 +506,18 @@ body, body.dark {
   --checkbox-background-color-selected: var(--msv-accent);
   --body-text-color: var(--msv-text);
   --body-text-color-subdued: var(--msv-muted);
-  --block-title-text-color: var(--msv-muted);
-  --block-label-text-color: var(--msv-muted);
+  --block-label-background-fill: color-mix(in srgb, var(--msv-accent) 14%, transparent);
+  --block-label-text-color: var(--msv-accent);
+  --block-title-background-fill: var(--block-label-background-fill);
+  --block-title-text-color: var(--msv-accent);
+  --border-color-accent: var(--msv-accent);
+  --input-border-color-focus: var(--msv-accent);
+  --checkbox-label-background-fill-selected: var(--msv-accent);
+  --loader-color: var(--msv-accent);
+  --link-text-color: var(--msv-accent);
 }
-html[data-contrast="high"] body { --block-border-width: 2px; --block-shadow: none; }
+:root[data-contrast="high"] body, :root[data-contrast="high"] body.dark { --block-border-width: 2px; --block-shadow: none;
+  --block-label-background-fill: transparent; --block-label-text-color: var(--msv-text); --block-title-text-color: var(--msv-text); }
 body { background: var(--msv-page) fixed !important; color: var(--msv-text); }
 gradio-app, .gradio-container, .main { background: transparent !important; }
 .gradio-container { max-width: 1280px !important; margin: 0 auto !important; }
@@ -525,7 +533,7 @@ button.primary:active { transform: translateY(0); }
   padding: 26px 28px; border-radius: 22px; color: var(--msv-text);
   background: var(--msv-card); border: 1px solid var(--msv-border); box-shadow: var(--msv-shadow); backdrop-filter: blur(10px); }
 .msv-hero h1 { margin: 4px 0 6px; font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em;
-  background: linear-gradient(135deg, var(--msv-accent), var(--msv-accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  color: var(--msv-accent); }
 html[data-contrast="high"] .msv-hero h1 { color: var(--msv-text); background: none; }
 .msv-hero p { margin: 0; max-width: 640px; color: var(--msv-muted); font-size: 15px; }
 .msv-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--msv-accent); }
