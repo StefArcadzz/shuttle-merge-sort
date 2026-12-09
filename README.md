@@ -155,7 +155,7 @@ Automated tests are in `tests/test_app.py` (`python -m pytest -v`). Result: **30
 
 Screenshots of manual runs:
 
-*Tie case: Union Station and Law Building both have 120 and keep their entered order (stable).*
+*Tie case: North Gate and Union Station both have 120 and keep their entered order (stable).*
 
 ![Tie case](screenshots/tie-case.png)
 
