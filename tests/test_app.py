@@ -7,7 +7,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import (merge_sort_with_frames, parse_stops, is_sorted_desc,
-                 random_stops, load_sample_stops, render_frame, render_ranking)
+                 random_stops, load_sample_stops, render_frame, render_ranking,
+                 render_error)
 
 
 def stops_from(counts):
@@ -171,3 +172,57 @@ def test_render_ranking_text():
     assert "tie" in text
     ranked, _ = merge_sort_with_frames(stops_from([5, 9, 1]))
     assert "S1" in render_ranking(ranked, 1)
+
+
+# ---- step info, comparison counter and sound markers ------------------------
+
+def test_frames_have_kinds_and_sound_values():
+    _, frames = merge_sort_with_frames(stops_from([4, 2, 9, 1]))
+    assert frames[0]["kind"] == "start" and frames[-1]["kind"] == "done"
+    assert {f["kind"] for f in frames} <= {"start", "split", "compare", "place", "merged", "done"}
+    for f in frames:
+        if f["kind"] == "compare":
+            assert len(f["sound"]) == 2      # the two crowds being compared
+        if f["kind"] == "place":
+            assert len(f["sound"]) == 1      # the crowd that was placed
+
+
+def test_comparison_counter():
+    _, frames = merge_sort_with_frames(stops_from([5, 3, 8, 1, 9, 2]))
+    counts = [f["comparisons"] for f in frames]
+    assert counts == sorted(counts)          # never goes down
+    assert counts[-1] == sum(1 for f in frames if f["kind"] == "compare")
+    _, frames = merge_sort_with_frames(stops_from([7]))
+    assert frames[-1]["comparisons"] == 0    # nothing to compare
+
+
+def test_recursion_levels():
+    _, frames = merge_sort_with_frames(stops_from([1, 2, 3, 4]))
+    splits = [f["depth"] for f in frames if f["kind"] == "split"]
+    assert splits == [0, 1, 1]               # whole list, then each half
+
+
+def test_tie_message_mentions_stability():
+    _, frames = merge_sort_with_frames(stops_from([5, 5]))
+    assert any("tie" in f["message"] and "stable" in f["message"] for f in frames)
+
+
+def test_render_frame_has_sound_marker_and_counter():
+    _, frames = merge_sort_with_frames(stops_from([4, 2, 9, 1]))
+    compare = next(i for i, f in enumerate(frames) if f["kind"] == "compare")
+    html = render_frame(frames[compare], compare, len(frames))
+    assert 'class="sfx-marker"' in html and 'data-kind="compare"' in html
+    assert "Comparisons so far" in html
+
+
+def test_render_error_lists_problems_safely():
+    html = render_error(["bad <b>line</b>", "another"])
+    assert 'data-kind="error"' in html
+    assert "<b>line</b>" not in html and "another" in html
+    assert render_error(["x"]) != render_error(["x"])   # unique, so the sound replays
+
+
+def test_render_ranking_reports_comparisons():
+    ranked, frames = merge_sort_with_frames(stops_from([5, 9, 1, 3]))
+    text = render_ranking(ranked, 2, frames[-1]["comparisons"])
+    assert f"{frames[-1]['comparisons']} comparison" in text
