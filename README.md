@@ -136,4 +136,4 @@ Author: Stefano Arcadi, Queen's University, CISC 121.
 
 AI use (Level 4): I came up with the idea (ranking campus shuttle stops by crowd size). Claude (Anthropic) helped generate the initial code, tests and README draft, which I reviewed. I tested the app myself with my own inputs (typical data, ties, invalid input), took the screenshots, and had it deployed on GitHub and Render.
 
-Sources: Gradio documentation (gradio.app); course project guidelines; VisuAlgo for the idea of colour-coded sorting steps.
+Sources: Gradio documentation (gradio.app); course project guidelines.
